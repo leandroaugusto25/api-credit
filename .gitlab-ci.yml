@@ -1,0 +1,39 @@
+stages:
+  - build
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+
+cache:
+  paths:
+    - .m2/repository/
+    - target/
+  key: "$CI_COMMIT_REF_SLUG"
+
+build-jar:
+  stage: build
+  tags:
+    - linuxhomol
+    - api-educaap-desenv
+    - java
+    - spring
+    - build
+    - deploy
+  script:
+    - echo "Iniciando build e deploy da Educa..."
+    - mvn clean package -DskipTests
+    - |
+      if [ -f target/*.jar ]; then
+        echo "JAR gerado: $(ls target/*.jar)"
+      else
+        echo "Nenhum JAR gerado encontrado em target/"
+        exit 1
+      fi
+    # Usar cp sem sudo (se permissões estiverem corretas)
+    - mkdir -p /opt/educa
+    - cp target/*.jar /opt/educa/api-educaap.jar
+    # Recarregar e reiniciar como gitlab-runner (se possível)
+    - systemctl --user daemon-reload 2>/dev/null || true
+    - systemctl --user restart educa.service 2>/dev/null || true
+  only:
+    - release
